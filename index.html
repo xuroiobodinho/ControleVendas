@@ -661,7 +661,7 @@
   <script>
     /**
      * Aplicativo de Controle de Vendas Simples
-     * Persistência 100% local via localStorage
+     * Persistência 100% local via localStorage + sincronização com Google Sheets
      */
     (function () {
       const STORAGE_KEY = 'controle_vendas_simples_v1';
@@ -741,11 +741,42 @@
       }
 
       /**
+       * Normaliza qualquer formato de data vindo da Planilha do Google para YYYY-MM-DD
+       */
+      function normalizeDateISO(val) {
+        if (!val) return getTodayISO();
+        const str = String(val).trim();
+        // Caso já comece com YYYY-MM-DD (ex: "2026-12-19" ou "2026-12-19T03:00:00.000Z")
+        const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (isoMatch) {
+          return isoMatch[1] + '-' + isoMatch[2] + '-' + isoMatch[3];
+        }
+        // Caso venha no formato brasileiro DD/MM/AAAA
+        const brMatch = str.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        if (brMatch) {
+          return brMatch[3] + '-' + brMatch[2] + '-' + brMatch[1];
+        }
+        // Fallback para string de data reconhecível pelo JS
+        const d = new Date(str);
+        if (!isNaN(d.getTime())) {
+          return (
+            d.getFullYear() +
+            '-' +
+            String(d.getMonth() + 1).padStart(2, '0') +
+            '-' +
+            String(d.getDate()).padStart(2, '0')
+          );
+        }
+        return str;
+      }
+
+      /**
        * Formata YYYY-MM-DD para DD/MM/AAAA
        */
       function formatDateBR(isoDate) {
-        if (!isoDate || !isoDate.includes('-')) return isoDate;
-        const parts = isoDate.split('-');
+        const normalized = normalizeDateISO(isoDate);
+        if (!normalized || !normalized.includes('-')) return isoDate;
+        const parts = normalized.split('-');
         return parts[2] + '/' + parts[1] + '/' + parts[0];
       }
 
@@ -778,7 +809,11 @@
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           const parsed = raw ? JSON.parse(raw) : [];
-          sales = Array.isArray(parsed) ? parsed : [];
+          sales = Array.isArray(parsed)
+            ? parsed.map(function (s) {
+                return Object.assign({}, s, { date: normalizeDateISO(s.date) });
+              })
+            : [];
         } catch (error) {
           console.error('Erro ao carregar dados do localStorage:', error);
           sales = [];
@@ -808,7 +843,12 @@
           const response = await fetch(SHEETS_API_URL + '?t=' + Date.now());
           const data = await response.json();
           if (data && Array.isArray(data.sales)) {
-            sales = data.sales;
+            sales = data.sales.map(function (s) {
+              return Object.assign({}, s, {
+                date: normalizeDateISO(s.date),
+                value: Number(s.value) || 0,
+              });
+            });
             saveSales();
             render();
             syncStatusText.textContent = 'Sincronizado com Google Sheets';
@@ -928,7 +968,7 @@
 
         const totalToday = sales
           .filter(function (s) {
-            return s.date === todayISO;
+            return normalizeDateISO(s.date) === todayISO;
           })
           .reduce(function (acc, s) {
             return acc + Number(s.value || 0);
@@ -936,7 +976,8 @@
 
         const totalWeek = sales
           .filter(function (s) {
-            return s.date >= weekRange.start && s.date <= weekRange.end;
+            const d = normalizeDateISO(s.date);
+            return d >= weekRange.start && d <= weekRange.end;
           })
           .reduce(function (acc, s) {
             return acc + Number(s.value || 0);
@@ -944,7 +985,8 @@
 
         const totalMonth = sales
           .filter(function (s) {
-            return s.date && s.date.slice(0, 7) === currentMonthPrefix;
+            const d = normalizeDateISO(s.date);
+            return d && d.slice(0, 7) === currentMonthPrefix;
           })
           .reduce(function (acc, s) {
             return acc + Number(s.value || 0);
@@ -967,7 +1009,7 @@
       function startEditSale(sale) {
         editingId = sale.id;
         inputProduct.value = sale.product || '';
-        inputDate.value = sale.date || getTodayISO();
+        inputDate.value = normalizeDateISO(sale.date) || getTodayISO();
         inputValue.value = sale.value != null ? sale.value : '';
         inputDescription.value = sale.description || '';
         formTitle.innerHTML = '<span class="w-2 h-2 rounded-full bg-brand-500"></span> Editar Venda';
@@ -1044,15 +1086,18 @@
 
         return sales
           .filter(function (item) {
+            const normalizedDate = normalizeDateISO(item.date);
             const desc = (item.description || '').toLowerCase();
             const matchesName = !searchTerm || item.product.toLowerCase().includes(searchTerm) || desc.includes(searchTerm);
-            const matchesDate = !dateFilter || item.date === dateFilter;
-            const matchesYear = yearFilter === 'all' || (item.date && item.date.slice(0, 4) === yearFilter);
-            const matchesMonth = monthFilter === 'all' || (item.date && item.date.slice(5, 7) === monthFilter);
+            const matchesDate = !dateFilter || normalizedDate === dateFilter;
+            const matchesYear = yearFilter === 'all' || (normalizedDate && normalizedDate.slice(0, 4) === yearFilter);
+            const matchesMonth = monthFilter === 'all' || (normalizedDate && normalizedDate.slice(5, 7) === monthFilter);
             return matchesName && matchesDate && matchesYear && matchesMonth;
           })
           .sort(function (a, b) {
-            if (b.date !== a.date) return b.date.localeCompare(a.date);
+            const da = normalizeDateISO(a.date);
+            const db = normalizeDateISO(b.date);
+            if (db !== da) return db.localeCompare(da);
             return (b.createdAt || 0) - (a.createdAt || 0);
           });
       }
@@ -1078,7 +1123,7 @@
 
         // Total vendido hoje (sempre baseado em todas as vendas de hoje)
         const totalToday = sales
-          .filter((s) => s.date === todayISO)
+          .filter((s) => normalizeDateISO(s.date) === todayISO)
           .reduce((acc, s) => acc + Number(s.value || 0), 0);
 
         // Total geral ou filtrado
@@ -1108,8 +1153,9 @@
         emptyState.classList.add('hidden');
         salesList.innerHTML = filtered
           .map(function (sale) {
+            const normalizedDate = normalizeDateISO(sale.date);
             const todayBadge =
-              sale.date === todayISO
+              normalizedDate === todayISO
                 ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-700">Hoje</span>'
                 : '';
             const descHtml = sale.description
@@ -1128,7 +1174,7 @@
               '<line x1="8" y1="2" x2="8" y2="6"/>' +
               '<line x1="3" y1="10" x2="21" y2="10"/>' +
               '</svg>' +
-              formatDateBR(sale.date) +
+              formatDateBR(normalizedDate) +
               '</span>' +
               todayBadge +
               '</div>' +
