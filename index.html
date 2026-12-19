@@ -139,9 +139,14 @@
     .mt-0\.5 { margin-top: 0.125rem; }
     .mt-1 { margin-top: 0.25rem; }
     .mt-1\.5 { margin-top: 0.375rem; }
+    .mt-2 { margin-top: 0.5rem; }
     .mt-5 { margin-top: 1.25rem; }
     .mb-1 { margin-bottom: 0.25rem; }
+    .mb-2 { margin-bottom: 0.5rem; }
     .mb-3 { margin-bottom: 0.75rem; }
+    .h-2\.5 { height: 0.625rem; }
+    .overflow-hidden { overflow: hidden; }
+    .break-words { overflow-wrap: break-word; }
 
     .p-2 { padding: 0.5rem; }
     .p-3\.5 { padding: 0.875rem; }
@@ -261,25 +266,49 @@
       cursor: pointer;
       border: none;
     }
-    input:focus {
+    select {
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: var(--brand-500);
       background-color: #ffffff;
       box-shadow: 0 0 0 2px var(--brand-500);
     }
-    input::placeholder {
+    input::placeholder, textarea::placeholder {
       color: var(--slate-400);
+    }
+    textarea {
+      font-family: inherit;
+      resize: none;
     }
 
     .hover\:bg-slate-200:hover { background-color: var(--slate-200); }
     .hover\:bg-rose-50:hover { background-color: var(--rose-50); }
     .hover\:bg-rose-100:hover { background-color: var(--rose-100); }
     .hover\:bg-rose-700:hover { background-color: var(--rose-700); }
+    .hover\:bg-brand-50:hover { background-color: var(--brand-50); }
     .hover\:bg-brand-600:hover { background-color: var(--brand-600); }
     .hover\:text-rose-600:hover { color: var(--rose-600); }
+    .hover\:text-brand-600:hover { color: var(--brand-600); }
     .hover\:text-brand-700:hover { color: var(--brand-700); }
     .active\:scale-95:active { transform: scale(0.95); }
     .active\:scale-\[0\.98\]:active { transform: scale(0.98); }
+
+    .goal-bar-track {
+      width: 100%;
+      height: 8px;
+      background-color: var(--slate-100);
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .goal-bar-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, var(--brand-400), var(--brand-600));
+      transition: width 0.35s ease;
+    }
 
     #btnExportCsv span { display: none; }
     @media (min-width: 640px) {
@@ -305,7 +334,7 @@
         </div>
         <div>
           <h1 class="text-base font-bold text-slate-900 leading-tight">Minhas Vendas</h1>
-          <p class="text-[11px] font-medium text-slate-500">Salvo localmente neste aparelho</p>
+          <p id="syncStatusText" class="text-[11px] font-medium text-slate-500">Conectando à Planilha...</p>
         </div>
       </div>
 
@@ -349,7 +378,7 @@
           </div>
         </div>
 
-        <!-- Card Total Acumulado / Filtrado -->
+        <!-- Card Total Acumulado / Período -->
         <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
           <p id="summaryTotalLabel" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Total Geral</p>
           <p id="summaryTotal" class="text-lg font-bold text-slate-900 mt-1 truncate">R$ 0,00</p>
@@ -365,13 +394,83 @@
         </div>
       </section>
 
-      <!-- Formulário de Registro de Venda -->
-      <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
-        <div class="flex items-center justify-between mb-3">
+      <!-- Seção de Metas (Diária, Semanal e Mensal) -->
+      <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+        <div class="flex items-center justify-between">
           <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-brand-500"></span>
+            Metas de Venda
+          </h2>
+          <button id="btnToggleGoals" type="button" class="text-xs font-semibold text-brand-600 hover:text-brand-700">
+            Definir metas
+          </button>
+        </div>
+
+        <!-- Progresso das Metas -->
+        <div id="goalsProgress" class="space-y-3">
+          <div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">Diária</span>
+              <span id="goalDailyText" class="font-medium text-slate-500">R$ 0,00 / R$ 0,00</span>
+            </div>
+            <div class="goal-bar-track">
+              <div id="goalDailyBar" class="goal-bar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">Semanal</span>
+              <span id="goalWeeklyText" class="font-medium text-slate-500">R$ 0,00 / R$ 0,00</span>
+            </div>
+            <div class="goal-bar-track">
+              <div id="goalWeeklyBar" class="goal-bar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-700">Mensal</span>
+              <span id="goalMonthlyText" class="font-medium text-slate-500">R$ 0,00 / R$ 0,00</span>
+            </div>
+            <div class="goal-bar-track">
+              <div id="goalMonthlyBar" class="goal-bar-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Formulário para Editar Metas (oculto por padrão) -->
+        <form id="goalsForm" class="hidden space-y-2.5 pt-2 border-t border-slate-100">
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label for="inputGoalDaily" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Diária (R$)</label>
+              <input id="inputGoalDaily" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label for="inputGoalWeekly" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Semanal (R$)</label>
+              <input id="inputGoalWeekly" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label for="inputGoalMonthly" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Mensal (R$)</label>
+              <input id="inputGoalMonthly" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900" />
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold active:scale-[0.98] transition">
+            Salvar Metas
+          </button>
+        </form>
+      </section>
+
+      <!-- Formulário de Registro / Edição de Venda -->
+      <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+        <div class="flex items-center justify-between mb-3">
+          <h2 id="formTitle" class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <span id="formTitleDot" class="w-2 h-2 rounded-full bg-brand-500"></span>
             Registrar Nova Venda
           </h2>
+          <button id="btnCancelEdit" type="button" class="hidden text-xs font-semibold text-rose-600">
+            Cancelar edição
+          </button>
         </div>
 
         <form id="saleForm" class="space-y-3" novalidate>
@@ -418,8 +517,20 @@
             </div>
           </div>
 
-          <!-- Botão Adicionar -->
+          <!-- Breve Descrição (Opcional) -->
+          <div>
+            <label for="inputDescription" class="block text-xs font-semibold text-slate-600 mb-1">Breve descrição <span class="text-slate-400 font-medium">(opcional)</span></label>
+            <textarea
+              id="inputDescription"
+              rows="2"
+              placeholder="Ex: Cliente João, pago no Pix, entrega amanhã..."
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 transition"
+            ></textarea>
+          </div>
+
+          <!-- Botão Adicionar / Salvar Alteração -->
           <button
+            id="btnSubmitSale"
             type="submit"
             class="w-full py-3.5 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 active:scale-[0.98] text-white font-bold text-sm shadow-sm shadow-brand-500/30 transition flex items-center justify-center gap-2 mt-1"
           >
@@ -427,19 +538,51 @@
               <line x1="12" y1="5" x2="12" y2="19"/>
               <line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
-            Adicionar Venda
+            <span id="btnSubmitSaleText">Adicionar Venda</span>
           </button>
         </form>
       </section>
 
-      <!-- Barra de Filtros -->
+      <!-- Barra de Filtros (Mês, Ano, Busca e Data) -->
       <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 space-y-2.5">
         <div class="flex items-center justify-between">
-          <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wide">Filtros</h2>
+          <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wide">Período e Filtros</h2>
           <button id="btnClearFilters" type="button" class="text-xs font-semibold text-brand-600 hover:text-brand-700 hidden">
             Limpar filtros
           </button>
         </div>
+
+        <!-- Seletor de Mês e Ano -->
+        <div class="grid grid-cols-2 gap-2">
+          <select
+            id="filterMonth"
+            aria-label="Filtrar por mês"
+            class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800"
+          >
+            <option value="all">Todos os meses</option>
+            <option value="01">Janeiro</option>
+            <option value="02">Fevereiro</option>
+            <option value="03">Março</option>
+            <option value="04">Abril</option>
+            <option value="05">Maio</option>
+            <option value="06">Junho</option>
+            <option value="07">Julho</option>
+            <option value="08">Agosto</option>
+            <option value="09">Setembro</option>
+            <option value="10">Outubro</option>
+            <option value="11">Novembro</option>
+            <option value="12">Dezembro</option>
+          </select>
+
+          <select
+            id="filterYear"
+            aria-label="Filtrar por ano"
+            class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800"
+          >
+            <option value="all">Todos os anos</option>
+          </select>
+        </div>
+
         <div class="grid grid-cols-12 gap-2">
           <div class="col-span-7 relative">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -449,7 +592,7 @@
             <input
               id="filterSearch"
               type="text"
-              placeholder="Buscar produto..."
+              placeholder="Buscar produto ou nota..."
               class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition"
             />
           </div>
@@ -522,18 +665,40 @@
      */
     (function () {
       const STORAGE_KEY = 'controle_vendas_simples_v1';
+      const GOALS_STORAGE_KEY = 'controle_vendas_metas_v1';
+      const SHEETS_API_URL = 'https://script.google.com/macros/s/AKfycby75Q9fveS7HARKTfgbWv5KEWN0CyVJNpZJ53M8dEEkNrx9b9PlvDLO8XXAUcootwA/exec';
 
       // Estado em memória
       let sales = [];
+      let goals = { daily: 0, weekly: 0, monthly: 0 };
+      let editingId = null;
       let pendingConfirmAction = null;
       let toastTimeout = null;
 
       // Elementos do DOM
       const saleForm = document.getElementById('saleForm');
+      const formTitle = document.getElementById('formTitle');
+      const btnCancelEdit = document.getElementById('btnCancelEdit');
+      const btnSubmitSaleText = document.getElementById('btnSubmitSaleText');
       const inputProduct = document.getElementById('inputProduct');
       const inputDate = document.getElementById('inputDate');
       const inputValue = document.getElementById('inputValue');
+      const inputDescription = document.getElementById('inputDescription');
 
+      const btnToggleGoals = document.getElementById('btnToggleGoals');
+      const goalsForm = document.getElementById('goalsForm');
+      const inputGoalDaily = document.getElementById('inputGoalDaily');
+      const inputGoalWeekly = document.getElementById('inputGoalWeekly');
+      const inputGoalMonthly = document.getElementById('inputGoalMonthly');
+      const goalDailyText = document.getElementById('goalDailyText');
+      const goalDailyBar = document.getElementById('goalDailyBar');
+      const goalWeeklyText = document.getElementById('goalWeeklyText');
+      const goalWeeklyBar = document.getElementById('goalWeeklyBar');
+      const goalMonthlyText = document.getElementById('goalMonthlyText');
+      const goalMonthlyBar = document.getElementById('goalMonthlyBar');
+
+      const filterMonth = document.getElementById('filterMonth');
+      const filterYear = document.getElementById('filterYear');
       const filterSearch = document.getElementById('filterSearch');
       const filterDate = document.getElementById('filterDate');
       const btnClearFilters = document.getElementById('btnClearFilters');
@@ -552,6 +717,7 @@
 
       const btnExportCsv = document.getElementById('btnExportCsv');
       const btnClearAll = document.getElementById('btnClearAll');
+      const syncStatusText = document.getElementById('syncStatusText');
 
       const toast = document.getElementById('toast');
       const toastMessage = document.getElementById('toastMessage');
@@ -571,7 +737,7 @@
         const year = now.getFullYear();
         const month = String(now.getMonth() + 1).padStart(2, '0');
         const day = String(now.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
+        return year + '-' + month + '-' + day;
       }
 
       /**
@@ -579,8 +745,8 @@
        */
       function formatDateBR(isoDate) {
         if (!isoDate || !isoDate.includes('-')) return isoDate;
-        const [year, month, day] = isoDate.split('-');
-        return `${day}/${month}/${year}`;
+        const parts = isoDate.split('-');
+        return parts[2] + '/' + parts[1] + '/' + parts[0];
       }
 
       /**
@@ -621,7 +787,7 @@
       }
 
       /**
-       * Salva vendas no localStorage
+       * Salva vendas no localStorage com tratamento de erro
        */
       function saveSales() {
         try {
@@ -630,6 +796,199 @@
           console.error('Erro ao salvar dados no localStorage:', error);
           showToast('Erro ao salvar no aparelho.', 'error');
         }
+      }
+
+      /**
+       * Carrega vendas em tempo real da Planilha do Google
+       */
+      async function syncFromSheets() {
+        if (!SHEETS_API_URL) return;
+        syncStatusText.textContent = 'Sincronizando...';
+        try {
+          const response = await fetch(SHEETS_API_URL + '?t=' + Date.now());
+          const data = await response.json();
+          if (data && Array.isArray(data.sales)) {
+            sales = data.sales;
+            saveSales();
+            render();
+            syncStatusText.textContent = 'Sincronizado com Google Sheets';
+          }
+        } catch (error) {
+          console.error('Erro ao sincronizar com Google Sheets:', error);
+          syncStatusText.textContent = 'Offline (salvo localmente)';
+        }
+      }
+
+      /**
+       * Envia ações (add, update, delete, clear) para a Planilha do Google
+       */
+      async function sendToSheets(payload) {
+        if (!SHEETS_API_URL) return;
+        syncStatusText.textContent = 'Salvando na planilha...';
+        try {
+          await fetch(SHEETS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+          });
+          syncStatusText.textContent = 'Sincronizado com Google Sheets';
+        } catch (error) {
+          console.error('Erro ao enviar para Google Sheets:', error);
+          syncStatusText.textContent = 'Offline (salvo localmente)';
+          showToast('Sem conexão. Salvo no aparelho.', 'error');
+        }
+      }
+
+      /**
+       * Carrega metas do localStorage
+       */
+      function loadGoals() {
+        try {
+          const raw = localStorage.getItem(GOALS_STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && typeof parsed === 'object') {
+            goals = {
+              daily: Number(parsed.daily) || 0,
+              weekly: Number(parsed.weekly) || 0,
+              monthly: Number(parsed.monthly) || 0,
+            };
+          }
+        } catch (error) {
+          goals = { daily: 0, weekly: 0, monthly: 0 };
+        }
+        inputGoalDaily.value = goals.daily > 0 ? goals.daily : '';
+        inputGoalWeekly.value = goals.weekly > 0 ? goals.weekly : '';
+        inputGoalMonthly.value = goals.monthly > 0 ? goals.monthly : '';
+      }
+
+      /**
+       * Salva metas no localStorage
+       */
+      function saveGoals() {
+        try {
+          localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(goals));
+        } catch (error) {
+          showToast('Erro ao salvar metas no aparelho.', 'error');
+        }
+      }
+
+      /**
+       * Retorna o intervalo ISO (segunda a domingo) da semana atual
+       */
+      function getCurrentWeekRange() {
+        const now = new Date();
+        const day = now.getDay(); // 0 = dom, 1 = seg...
+        const diffToMonday = day === 0 ? -6 : 1 - day;
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+        const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+        const toISO = function (d) {
+          return (
+            d.getFullYear() +
+            '-' +
+            String(d.getMonth() + 1).padStart(2, '0') +
+            '-' +
+            String(d.getDate()).padStart(2, '0')
+          );
+        };
+        return { start: toISO(start), end: toISO(end) };
+      }
+
+      /**
+       * Atualiza as opções do seletor de ano com base nas vendas existentes + ano atual
+       */
+      function updateYearOptions() {
+        const currentYear = String(new Date().getFullYear());
+        const selected = filterYear.value || 'all';
+        const yearsSet = new Set([currentYear]);
+        sales.forEach(function (s) {
+          if (s.date && s.date.length >= 4) {
+            yearsSet.add(s.date.slice(0, 4));
+          }
+        });
+        const sortedYears = Array.from(yearsSet).sort(function (a, b) {
+          return b.localeCompare(a);
+        });
+        filterYear.innerHTML =
+          '<option value="all">Todos os anos</option>' +
+          sortedYears
+            .map(function (y) {
+              return '<option value="' + y + '">' + y + '</option>';
+            })
+            .join('');
+        filterYear.value = sortedYears.indexOf(selected) !== -1 || selected === 'all' ? selected : 'all';
+      }
+
+      /**
+       * Atualiza o progresso das metas (diária, semanal e mensal)
+       */
+      function renderGoals() {
+        const todayISO = getTodayISO();
+        const currentMonthPrefix = todayISO.slice(0, 7);
+        const weekRange = getCurrentWeekRange();
+
+        const totalToday = sales
+          .filter(function (s) {
+            return s.date === todayISO;
+          })
+          .reduce(function (acc, s) {
+            return acc + Number(s.value || 0);
+          }, 0);
+
+        const totalWeek = sales
+          .filter(function (s) {
+            return s.date >= weekRange.start && s.date <= weekRange.end;
+          })
+          .reduce(function (acc, s) {
+            return acc + Number(s.value || 0);
+          }, 0);
+
+        const totalMonth = sales
+          .filter(function (s) {
+            return s.date && s.date.slice(0, 7) === currentMonthPrefix;
+          })
+          .reduce(function (acc, s) {
+            return acc + Number(s.value || 0);
+          }, 0);
+
+        const setBar = function (textEl, barEl, current, target) {
+          textEl.textContent = formatCurrency(current) + ' / ' + formatCurrency(target);
+          const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
+          barEl.style.width = pct + '%';
+        };
+
+        setBar(goalDailyText, goalDailyBar, totalToday, goals.daily);
+        setBar(goalWeeklyText, goalWeeklyBar, totalWeek, goals.weekly);
+        setBar(goalMonthlyText, goalMonthlyBar, totalMonth, goals.monthly);
+      }
+
+      /**
+       * Entra no modo de edição de uma venda
+       */
+      function startEditSale(sale) {
+        editingId = sale.id;
+        inputProduct.value = sale.product || '';
+        inputDate.value = sale.date || getTodayISO();
+        inputValue.value = sale.value != null ? sale.value : '';
+        inputDescription.value = sale.description || '';
+        formTitle.innerHTML = '<span class="w-2 h-2 rounded-full bg-brand-500"></span> Editar Venda';
+        btnSubmitSaleText.textContent = 'Salvar Alterações';
+        btnCancelEdit.classList.remove('hidden');
+        saleForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        inputProduct.focus();
+      }
+
+      /**
+       * Sai do modo de edição e reseta o formulário
+       */
+      function cancelEditMode() {
+        editingId = null;
+        inputProduct.value = '';
+        inputValue.value = '';
+        inputDescription.value = '';
+        inputDate.value = getTodayISO();
+        formTitle.innerHTML = '<span class="w-2 h-2 rounded-full bg-brand-500"></span> Registrar Nova Venda';
+        btnSubmitSaleText.textContent = 'Adicionar Venda';
+        btnCancelEdit.classList.add('hidden');
       }
 
       /**
@@ -680,25 +1039,38 @@
       function getFilteredSales() {
         const searchTerm = filterSearch.value.trim().toLowerCase();
         const dateFilter = filterDate.value;
+        const monthFilter = filterMonth.value;
+        const yearFilter = filterYear.value;
 
         return sales
-          .filter((item) => {
-            const matchesName = !searchTerm || item.product.toLowerCase().includes(searchTerm);
+          .filter(function (item) {
+            const desc = (item.description || '').toLowerCase();
+            const matchesName = !searchTerm || item.product.toLowerCase().includes(searchTerm) || desc.includes(searchTerm);
             const matchesDate = !dateFilter || item.date === dateFilter;
-            return matchesName && matchesDate;
+            const matchesYear = yearFilter === 'all' || (item.date && item.date.slice(0, 4) === yearFilter);
+            const matchesMonth = monthFilter === 'all' || (item.date && item.date.slice(5, 7) === monthFilter);
+            return matchesName && matchesDate && matchesYear && matchesMonth;
           })
-          .sort((a, b) => {
+          .sort(function (a, b) {
             if (b.date !== a.date) return b.date.localeCompare(a.date);
             return (b.createdAt || 0) - (a.createdAt || 0);
           });
       }
 
       /**
-       * Atualiza os cards de resumo e a lista de vendas na tela
+       * Atualiza os cards de resumo, metas e a lista de vendas na tela
        */
       function render() {
+        updateYearOptions();
+        renderGoals();
+
         const todayISO = getTodayISO();
-        const hasFilters = Boolean(filterSearch.value.trim() || filterDate.value);
+        const hasFilters = Boolean(
+          filterSearch.value.trim() ||
+            filterDate.value ||
+            filterMonth.value !== 'all' ||
+            filterYear.value !== 'all'
+        );
         const filtered = getFilteredSales();
 
         // Visibilidade do botão limpar filtros
@@ -714,10 +1086,10 @@
 
         summaryToday.textContent = formatCurrency(totalToday);
         summaryTotal.textContent = formatCurrency(totalDisplayed);
-        summaryTotalLabel.textContent = hasFilters ? 'Total Filtrado' : 'Total Geral';
+        summaryTotalLabel.textContent = hasFilters ? 'Total do Período' : 'Total Geral';
         summaryCount.textContent = filtered.length;
         summaryCountUnit.textContent = filtered.length === 1 ? 'venda' : 'vendas';
-        listCounterBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'itens'}`;
+        listCounterBadge.textContent = filtered.length + ' ' + (filtered.length === 1 ? 'item' : 'itens');
 
         // Renderizar lista ou estado vazio
         if (filtered.length === 0) {
@@ -725,7 +1097,7 @@
           emptyState.classList.remove('hidden');
           if (hasFilters && sales.length > 0) {
             emptyStateTitle.textContent = 'Nenhum resultado encontrado';
-            emptyStateSubtitle.textContent = 'Tente mudar a busca ou limpar o filtro de data.';
+            emptyStateSubtitle.textContent = 'Tente mudar o mês/ano ou limpar os filtros.';
           } else {
             emptyStateTitle.textContent = 'Nenhuma venda registrada ainda';
             emptyStateSubtitle.textContent = 'Use o formulário acima para adicionar sua primeira venda.';
@@ -735,52 +1107,55 @@
 
         emptyState.classList.add('hidden');
         salesList.innerHTML = filtered
-          .map(
-            (sale) => `
-          <article class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex items-center justify-between gap-3 animate-fade-in-up">
-            <div class="min-w-0 flex-1">
-              <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHTML(sale.product)}</h3>
-              <div class="flex items-center gap-2 mt-1">
-                <span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                    <line x1="16" y1="2" x2="16" y2="6"/>
-                    <line x1="8" y1="2" x2="8" y2="6"/>
-                    <line x1="3" y1="10" x2="21" y2="10"/>
-                  </svg>
-                  ${formatDateBR(sale.date)}
-                </span>
-                ${
-                  sale.date === todayISO
-                    ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-700">Hoje</span>'
-                    : ''
-                }
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2.5 shrink-0">
-              <span class="text-sm font-extrabold text-brand-600">${formatCurrency(sale.value)}</span>
-              <button
-                type="button"
-                data-delete-id="${escapeHTML(sale.id)}"
-                title="Excluir venda"
-                class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition"
-                aria-label="Excluir ${escapeHTML(sale.product)}"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="3 6 5 6 21 6"/>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                </svg>
-              </button>
-            </div>
-          </article>
-        `
-          )
+          .map(function (sale) {
+            const todayBadge =
+              sale.date === todayISO
+                ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-700">Hoje</span>'
+                : '';
+            const descHtml = sale.description
+              ? '<p class="text-[11px] text-slate-500 mt-1 break-words">' + escapeHTML(sale.description) + '</p>'
+              : '';
+            return (
+              '<article class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 flex items-center justify-between gap-2.5 animate-fade-in-up">' +
+              '<div class="min-w-0 flex-1">' +
+              '<h3 class="text-sm font-bold text-slate-900 truncate">' + escapeHTML(sale.product) + '</h3>' +
+              descHtml +
+              '<div class="flex items-center gap-2 mt-1">' +
+              '<span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">' +
+              '<svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+              '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>' +
+              '<line x1="16" y1="2" x2="16" y2="6"/>' +
+              '<line x1="8" y1="2" x2="8" y2="6"/>' +
+              '<line x1="3" y1="10" x2="21" y2="10"/>' +
+              '</svg>' +
+              formatDateBR(sale.date) +
+              '</span>' +
+              todayBadge +
+              '</div>' +
+              '</div>' +
+              '<div class="flex items-center gap-1.5 shrink-0">' +
+              '<span class="text-sm font-extrabold text-brand-600">' + formatCurrency(sale.value) + '</span>' +
+              '<button type="button" data-edit-id="' + escapeHTML(sale.id) + '" title="Editar venda" class="p-2 rounded-xl text-slate-400 hover:text-brand-600 hover:bg-brand-50 active:scale-95 transition" aria-label="Editar ' + escapeHTML(sale.product) + '">' +
+              '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+              '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>' +
+              '<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>' +
+              '</svg>' +
+              '</button>' +
+              '<button type="button" data-delete-id="' + escapeHTML(sale.id) + '" title="Excluir venda" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-95 transition" aria-label="Excluir ' + escapeHTML(sale.product) + '">' +
+              '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+              '<polyline points="3 6 5 6 21 6"/>' +
+              '<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>' +
+              '</svg>' +
+              '</button>' +
+              '</div>' +
+              '</article>'
+            );
+          })
           .join('');
       }
 
       /**
-       * Adiciona uma nova venda
+       * Adiciona ou atualiza uma venda
        */
       function handleAddSale(event) {
         event.preventDefault();
@@ -789,6 +1164,7 @@
         const date = inputDate.value || getTodayISO();
         const rawValue = inputValue.value.replace(',', '.');
         const value = parseFloat(rawValue);
+        const description = inputDescription.value.trim();
 
         if (!product) {
           showToast('Informe o nome do produto.', 'error');
@@ -802,28 +1178,55 @@
           return;
         }
 
+        const roundedValue = Math.round(value * 100) / 100;
+
+        if (editingId) {
+          const idx = sales.findIndex(function (s) {
+            return s.id === editingId;
+          });
+          if (idx !== -1) {
+            sales[idx] = {
+              id: sales[idx].id,
+              date: date,
+              product: product,
+              value: roundedValue,
+              description: description,
+              createdAt: sales[idx].createdAt || Date.now(),
+            };
+            sendToSheets({ action: 'update', sale: sales[idx] });
+          }
+          saveSales();
+          cancelEditMode();
+          render();
+          showToast('Venda atualizada!');
+          return;
+        }
+
         const newSale = {
-          id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          date,
-          product,
-          value: Math.round(value * 100) / 100,
+          id: Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+          date: date,
+          product: product,
+          value: roundedValue,
+          description: description,
           createdAt: Date.now(),
         };
 
         sales.push(newSale);
         saveSales();
         render();
+        sendToSheets({ action: 'add', sale: newSale });
 
         // Limpa campos mantendo a data preenchida
         inputProduct.value = '';
         inputValue.value = '';
+        inputDescription.value = '';
         inputProduct.focus();
 
         showToast('Venda adicionada com sucesso!');
       }
 
       /**
-       * Exporta todos os dados em formato CSV (compatível com Excel)
+       * Exporta todos os dados filtrados em formato CSV (compatível com Excel)
        */
       function exportToCsv() {
         if (sales.length === 0) {
@@ -831,10 +1234,11 @@
           return;
         }
 
-        const header = ['Data', 'Produto', 'Valor (R$)'];
+        const header = ['Data', 'Produto', 'Descrição', 'Valor (R$)'];
         const rows = getFilteredSales().map((s) => [
           formatDateBR(s.date),
           '"' + String(s.product).replace(/"/g, '""') + '"',
+          '"' + String(s.description || '').replace(/"/g, '""') + '"',
           Number(s.value).toFixed(2).replace('.', ','),
         ]);
 
@@ -847,7 +1251,7 @@
 
         const link = document.createElement('a');
         link.href = url;
-        link.download = `vendas_${getTodayISO()}.csv`;
+        link.download = 'vendas_' + getTodayISO() + '.csv';
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -858,18 +1262,48 @@
 
       // Event Listeners
       saleForm.addEventListener('submit', handleAddSale);
+      btnCancelEdit.addEventListener('click', cancelEditMode);
 
+      btnToggleGoals.addEventListener('click', function () {
+        goalsForm.classList.toggle('hidden');
+      });
+
+      goalsForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        goals = {
+          daily: Math.max(0, parseFloat(String(inputGoalDaily.value).replace(',', '.')) || 0),
+          weekly: Math.max(0, parseFloat(String(inputGoalWeekly.value).replace(',', '.')) || 0),
+          monthly: Math.max(0, parseFloat(String(inputGoalMonthly.value).replace(',', '.')) || 0),
+        };
+        saveGoals();
+        goalsForm.classList.add('hidden');
+        renderGoals();
+        showToast('Metas salvas!');
+      });
+
+      filterMonth.addEventListener('change', render);
+      filterYear.addEventListener('change', render);
       filterSearch.addEventListener('input', render);
       filterDate.addEventListener('change', render);
 
       btnClearFilters.addEventListener('click', () => {
+        filterMonth.value = 'all';
+        filterYear.value = 'all';
         filterSearch.value = '';
         filterDate.value = '';
         render();
       });
 
-      // Delegação de evento para excluir venda individual
+      // Delegação de evento para editar ou excluir venda individual
       salesList.addEventListener('click', (event) => {
+        const editBtn = event.target.closest('[data-edit-id]');
+        if (editBtn) {
+          const editId = editBtn.getAttribute('data-edit-id');
+          const saleToEdit = sales.find((s) => s.id === editId);
+          if (saleToEdit) startEditSale(saleToEdit);
+          return;
+        }
+
         const btn = event.target.closest('[data-delete-id]');
         if (!btn) return;
         const saleId = btn.getAttribute('data-delete-id');
@@ -878,11 +1312,13 @@
 
         openConfirmModal(
           'Excluir venda',
-          `Deseja excluir "${saleItem.product}" (${formatCurrency(saleItem.value)})?`,
-          () => {
+          'Deseja excluir "' + saleItem.product + '" (' + formatCurrency(saleItem.value) + ')?',
+          function () {
             sales = sales.filter((s) => s.id !== saleId);
+            if (editingId === saleId) cancelEditMode();
             saveSales();
             render();
+            sendToSheets({ action: 'delete', id: saleId });
             showToast('Venda excluída.');
           }
         );
@@ -897,11 +1333,12 @@
         }
         openConfirmModal(
           'Limpar todas as vendas',
-          `Isso apagará permanentemente todas as ${sales.length} vendas salvas neste aparelho.`,
-          () => {
+          'Isso apagará permanentemente todas as ' + sales.length + ' vendas salvas neste aparelho e na planilha.',
+          function () {
             sales = [];
             saveSales();
             render();
+            sendToSheets({ action: 'clear' });
             showToast('Todos os dados foram apagados.');
           },
           'Limpar tudo'
@@ -922,7 +1359,9 @@
       // Inicialização
       inputDate.value = getTodayISO();
       loadSales();
+      loadGoals();
       render();
+      syncFromSheets();
     })();
   </script>
 </body>
